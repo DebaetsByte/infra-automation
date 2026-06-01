@@ -1,0 +1,20 @@
+# /host_vars/srv002.yml
+---
+# firewall
+rhbase_firewall_allow_services:
+  - dns
+
+# dns server config
+bind_allow_query:
+  - any
+bind_allow_recursion:
+  - any
+bind_dnssec_enable: false
+bind_listen_ipv4:
+  - any
+
+bind_zones:
+  - name: infra.lan
+    type: secondary
+    primaries:
+      - 172.16.128.1

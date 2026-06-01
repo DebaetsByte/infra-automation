@@ -1,0 +1,39 @@
+# /host_vars/srv003.yml
+---
+# firewall
+rhbase_firewall_allow_services:
+  - dhcp
+
+# DHCP
+dhcp_global_domain_name: infra.lan
+dhcp_global_dns_servers:
+  - 172.16.128.1 # Primary DNS
+  - 172.16.128.2 # Secondary DNS
+
+dhcp_default_lease_time: 14400 # 4h
+dhcp_max_lease_time: 14400
+
+dhcp_subnets:
+  # Subnet waar guest leases komen
+  - ip: 172.16.0.0
+    netmask: 255.255.0.0
+    range_begin: 172.16.0.2
+    range_end: 172.16.127.254
+    routers: 172.16.255.254 # Router r001
+    domain_name_servers:
+      - 172.16.128.1
+      - 172.16.128.2
+    domain_name: infra.lan
+
+# Workstations (reserved IP): 172.16.192.1 - 172.16.255.253
+# Reserved host (ws0001)
+dhcp_hosts:
+  - name: ws0001
+    mac: "08:00:27:b8:99:c2"
+    ip: 172.16.192.10
+    routers:
+      - 172.16.255.254
+    domain_name_servers:
+      - 172.16.128.1
+      - 172.16.128.2
+    domain_name: infra.lan

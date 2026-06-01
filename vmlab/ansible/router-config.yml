@@ -1,0 +1,74 @@
+# router-config.yml
+---
+- name: Configure r001
+  hosts: r001
+  gather_facts: false
+  become: false # VyOS gebruikt zijn eigen privilege model
+  collections:
+    - vyos.vyos
+
+  pre_tasks:
+    - name: Ensure Python pip packages for SSH backends are installed on control node
+      delegate_to: localhost
+      become: false
+      ansible.builtin.pip:
+        name:
+          - paramiko
+          - ansible-pylibssh
+        state: present
+
+  tasks:
+    - name: Set IP address on internal interface (LAN)
+      vyos_config:
+        lines:
+          - set interfaces ethernet eth1 address '172.16.255.254/16'
+          - set interfaces ethernet eth1 description 'LAN'
+        # save: true
+    - name: Set DHCP and description for WAN interface
+      vyos_config:
+        lines:
+          - set interfaces ethernet eth0 address dhcp
+          - set interfaces ethernet eth0 description 'WAN'
+        # save: true
+    - name: Set router hostname
+      vyos_config:
+        lines:
+          - set system host-name 'r001'
+        # save: true
+    - name: set static route to internet
+      vyos_config:
+        lines:
+          - set protocols static route 0.0.0.0/0 next-hop 10.0.2.2
+    - name: Enable NAT for outbound traffic from LAN
+      vyos_config:
+        lines:
+          - set nat source rule 100 outbound-interface name 'eth0'
+          - set nat source rule 100 source address '172.16.0.0/16'
+          - set nat source rule 100 translation address 'masquerade'
+          - set nat source rule 100 description 'NAT from LAN to WAN'
+        # save: true
+
+    # Optioneel: port forwarding HTTP/HTTPS
+    - name: Set a port forwarding rule for HTTP
+      vyos_config:
+        lines:
+          - set nat destination rule 100 destination port '80'
+          - set nat destination rule 100 inbound-interface name 'eth0'
+          - set nat destination rule 100 protocol 'tcp'
+          - set nat destination rule 100 translation address '172.16.128.100' # srv100 - web
+          - set nat destination rule 100 translation port '80'
+    #     save: true
+    - name: Set a port forwarding rule for HTTPS
+      vyos_config:
+        lines:
+          - set nat destination rule 101 destination port '443'
+          - set nat destination rule 101 inbound-interface name 'eth0'
+          - set nat destination rule 101 protocol 'tcp'
+          - set nat destination rule 101 translation address '172.16.128.100'
+          - set nat destination rule 101 translation port '443'
+    #     save: true
+
+    # Voor zekerheid nog eens opslaan, moest ik ergens save vergeten zijn bij bovenstaande config
+    - name: Save config for after reboot
+      vyos_config:
+        save: true

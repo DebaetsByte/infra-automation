@@ -1,0 +1,25 @@
+# set-dns.yml
+---
+- name: Configure all VMs to use our DNS servers
+  hosts: servers
+  become: true
+  vars:
+    dns_servers:
+      - 172.16.128.1 # srv001 - Primary DNS
+      - 172.16.128.2 # srv002 - Secondary DNS
+
+  tasks:
+    - name: verwijder de inhoud van resolv.conf indien nodig
+      ansible.builtin.lineinfile:
+        path: /etc/resolv.conf
+        regexp: "^(nameserver|search)"
+        state: absent
+
+    - name: zet de resolv.conf file juist
+      ansible.builtin.blockinfile:
+        path: /etc/resolv.conf
+        block: |
+          domain infra.lan
+          search infra.lan
+          nameserver 172.16.128.1
+          nameserver 172.16.128.2

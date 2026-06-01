@@ -1,0 +1,12 @@
+# requirements.yml
+---
+roles:
+  - name: bertvv.rh-base
+  - name: bertvv.httpd
+  - name: bertvv.bind
+  - name: bertvv.dhcp
+
+collections:
+  - name: vyos.vyos
+  - name: prometheus.prometheus
+  - name: grafana.grafana

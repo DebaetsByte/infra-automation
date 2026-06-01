@@ -1,0 +1,22 @@
+# ansible/group_vars/servers.yml
+---
+rhbase_repositories:
+  - epel-release
+
+rhbase_install_packages:
+  - bind-utils
+  - tree
+  - bash-completion
+  - vim-enhanced
+  - git
+  - nano
+  - setroubleshoot-server
+  - wget
+
+rhbase_users:
+  - name: renz
+    comment: "Renz De Baets"
+    groups:
+      - wheel
+    password: "$6$.SDZYcv7l1Fmkpzx$Kz.3D78Rfus9cvXBVspsnqlkHmg7v6YqPiTKnCuXnDfJmQTtLFJx8.5CoKkjn4eOfY0WqBBqWQ5dzPu0fur71/"
+    ssh_key: "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCliD5snk6oWfi7sEG34eI0+CA3aj2Nx6lEBvbUoaki22gHGsK3doK1QhoMzqs6f+AVEKk21mryyY3cKu23LPLXdh3I4r/FBj2EGJfZH37psDqQqID9Lu2NSsUY+5TBU4xyOyP8DBVg20TUfgCsECiYsbpsZpJO5LjSJUHXYQQzoRaoxREMFNAO/JZ6gcWG3nkyG9XAFlPu870ltHVL19+5/zLYxGEKOO5C1vnRLASJXRDbvKZrcofDb1yufJoU4Y/DJPDkxOBg9nC/6YV1avYEfPj0rGHq1NhZoU8B9kveToQP+/RGAzqsKFu631mZkz5uhDzLLIDEhsnpVUPQEtk8+pBYxBNWOi23YwtkmWjHn8WC9EjpvvrySmlqUJhCXLwwgReMaO5cbAlDOb25413rPtXtT4Q9QR+tK3iCn6uUfOhb3xABGrK46c1Sn3M6JwjZd1dOHBEkyvGMx/6VleDmK1pBN0eN6bzipzbodWyA9DMMyBjnQhBvBO81vdc4bS8= renzd@Book3_van_Renz"

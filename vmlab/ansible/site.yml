@@ -1,0 +1,231 @@
+# site.yml
+---
+- name: Configure srv100 # Naam van taak
+  hosts: srv100 # host/groepsnaam
+  roles:
+    - bertvv.rh-base
+    - bertvv.httpd
+  tasks:
+    - name: Ansible demo
+      ansible.builtin.debug:
+        msg: "Hello from host {{ ansible_fqdn }}!"
+
+    - name: Copy database creation script to /tmp
+      ansible.builtin.copy:
+        src: ./files/db.sql
+        dest: /tmp/db.sql
+        mode: "0644"
+      notify: Create and initialize the database
+
+    - name: Copy PHP script to web root
+      ansible.builtin.copy:
+        src: ./files/test.php
+        dest: /var/www/html/index.php
+        mode: "0644"
+
+    - name: Create database user with privileges
+      community.mysql.mysql_user:
+        name: "{{ db_user }}"
+        password: "{{ db_password }}"
+        priv: "{{ db_name }}.*:ALL"
+        state: present
+        login_unix_socket: /var/lib/mysql/mysql.sock
+
+  handlers:
+    - name: Create and initialize the database
+      community.mysql.mysql_db:
+        name: "{{ db_name }}"
+        state: import
+        target: /tmp/db.sql
+        login_unix_socket: /var/lib/mysql/mysql.sock
+
+- name: Configure srv001
+  hosts: srv001
+  roles:
+    - bertvv.rh-base
+    - bertvv.bind
+
+- name: Configure srv002
+  hosts: srv002
+  roles:
+    - bertvv.rh-base
+    - bertvv.bind
+
+- name: Configure srv003
+  hosts: srv003
+  roles:
+    - bertvv.rh-base
+    - bertvv.dhcp
+
+- name: Install Node Exporter
+  hosts: servers
+  tags: node_exporter
+  tasks:
+    - name: Open firewall port for Node Exporter
+      ansible.posix.firewalld:
+        port: 9100/tcp
+        permanent: true
+        immediate: true
+        state: enabled
+      become: true
+  roles:
+    - prometheus.prometheus.node_exporter
+
+- name: Install mysqld Exporter
+  hosts: srv100
+  tags: mysqld_exporter
+  tasks:
+    - name: Open firewall port for mysqld_exporter
+      ansible.posix.firewalld:
+        port: 9104/tcp
+        permanent: true
+        immediate: true
+        state: enabled
+      become: true
+  roles:
+    - prometheus.prometheus.mysqld_exporter
+
+- name: Install Bind Exporter
+  hosts: srv001, srv002
+  tags: bind_exporter
+  tasks:
+    - name: Open firewall port for bind_exporter
+      ansible.posix.firewalld:
+        port: 9119/tcp
+        permanent: true
+        immediate: true
+        state: enabled
+      become: true
+  roles:
+    - prometheus.prometheus.bind_exporter
+
+- name: Configre srv004
+  hosts: srv004
+  become: yes
+  become_user: root
+  roles:
+    - bertvv.rh-base
+    - prometheus.prometheus.prometheus
+  pre_tasks:
+    - name: Verwijder oude DNS server in resolv.conf
+      ansible.builtin.command: sudo sed -i '/nameserver/d' /etc/resolv.conf
+    - name: Resolve.conf aanpassen met correcte nameservers # backup + main DNS server
+      ansible.builtin.copy:
+        dest: /etc/resolv.conf
+        content: |
+          nameserver 172.16.128.1
+          nameserver 172.16.128.2
+      become: true
+  tasks:
+    - name: Update crypto policies to DEFAULT:SHA1 # zodat grafana kan geïnstalleerd worden
+      ansible.builtin.command:
+        cmd: update-crypto-policies --set DEFAULT:SHA1
+      register: crypto_update
+
+    - name: Reboot server if crypto policies were changed
+      ansible.builtin.reboot:
+        msg: "Rebooting after crypto policies update"
+        reboot_timeout: 300
+        pre_reboot_delay: 0
+        post_reboot_delay: 30
+      when: crypto_update.changed
+
+- name: Install and configure Grafana
+  hosts: srv004
+  become: yes
+  vars:
+    # Grafana variabelen
+    grafana_version: 10.3.4
+    grafana_install_method: repo
+    grafana_repo_gpg_key_install: false # Disable GPG key check (workaround voor issue)
+    grafana_use_provisioning: true
+
+    # Admin gebruiker
+    grafana_security:
+      admin_user: admin
+      admin_password: "admin123"
+
+    # Data sources
+    grafana_datasets:
+      - name: Prometheus
+        ds_type: prometheus
+        access: proxy
+        url: "http://localhost:9090"
+        is_default: true
+
+  pre_tasks:
+    - name: Create custom Grafana repo without GPG check (workaround)
+      ansible.builtin.template:
+        src: grafana.repo.j2
+        dest: /etc/yum.repos.d/grafana.repo
+        mode: "0644"
+      when: grafana_repo_gpg_key_install == false
+
+    - name: Clean yum cache
+      ansible.builtin.command:
+        cmd: yum clean all
+      changed_when: false
+
+  roles:
+    - bertvv.rh-base
+    - grafana.grafana.grafana
+
+  tasks:
+    - name: Ensure Grafana is running and enabled
+      ansible.builtin.systemd:
+        name: grafana-server
+        state: started
+        enabled: true
+        daemon_reload: true
+
+    - name: Test Grafana web interface
+      ansible.builtin.uri:
+        url: "http://localhost:3000/api/health"
+        method: GET
+        status_code: 200
+        timeout: 30
+      register: grafana_test
+      until: grafana_test.status == 200
+      retries: 10
+      delay: 5
+
+    - name: Show Grafana status
+      ansible.builtin.debug:
+        msg: "Grafana is running on http://{{ ansible_host }}:3000"
+
+    - name: Update crypto policies back to DEFAULT
+      ansible.builtin.command:
+        cmd: update-crypto-policies --set DEFAULT
+      register: crypto_update
+
+    # - name: Copy dashboard_mysql.json
+    #   copy:
+    #     src: /vagrant/ansible/dashboards/dashboard_mysql.json
+    #     dest: /etc/grafana/provisioning/dashboards/my_dashboards/dashboard_mysql.json
+    #     owner: grafana
+    #     group: grafana
+    #     mode: '0644'
+
+    # - name: Copy dashboard_base.json
+    #   copy:
+    #     src: /vagrant/ansible/dashboards/dashboard_base.json
+    #     dest: /etc/grafana/provisioning/dashboards/my_dashboards/dashboard_base.json
+    #     owner: grafana
+    #     group: grafana
+    #     mode: '0644'
+
+    # - name: Copy dashboard_bind.json
+    #   copy:
+    #     src: /vagrant/ansible/dashboards/dashboard_bind.json
+    #     dest: /etc/grafana/provisioning/dashboards/my_dashboards/dashboard_bind.json
+    #     owner: grafana
+    #     group: grafana
+    #     mode: '0644'
+
+    # - name: Copy dashboards.yml
+    #   copy:
+    #     src: /vagrant/ansible/dashboards/dashboards.yml
+    #     dest: /etc/grafana/provisioning/dashboards/dashboards.yml
+    #     owner: grafana
+    #     group: grafana
+    #     mode: '0644'

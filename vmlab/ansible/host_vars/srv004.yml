@@ -1,0 +1,67 @@
+# /host_vars/srv004.yml
+---
+prometheus_scrape_configs:
+  - job_name: "node_exporter"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets:
+          - "srv001.infra.lan:9100" # srv001
+          - "srv002.infra.lan:9100" # srv002
+          - "srv003.infra.lan:9100" # srv003
+          - "localhost:9100" # srv004
+          - "srv100.infra.lan:9100" # srv100
+
+  - job_name: "bind_exporter"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets:
+          - "srv001.infra.lan:9119"
+          - "srv002.infra.lan:9119"
+
+  - job_name: "mysqld_exporter"
+    metrics_path: "/metrics"
+    static_configs:
+      - targets:
+          - "srv100.infra.lan:9104"
+
+# Voeg toe aan bestaande firewall config:
+rhbase_firewall_allow_services:
+  - prometheus
+  - grafana
+
+# rhbase_firewall_services_custom:
+#   grafana:
+#     - "3000/tcp"
+
+# Grafana provisioning (automatische dashboards)
+grafana_provisioning_datasources:
+  - name: "prometheus.yml"
+    datasources:
+      - name: "Prometheus"
+        type: "prometheus"
+        access: "proxy"
+        url: "http://localhost:9090"
+        is_default: true
+
+grafana_provisioning_dashboards:
+  - name: "node_exporter.yml"
+    options:
+      path: /etc/grafana/provisioning/dashboards
+    dashboards:
+      - name: "Node Exporter Full"
+        gnet_id: 1860
+        revision: 26
+        org_id: 1
+
+grafana_security:
+  admin_user: admin
+  admin_password: admin
+grafana_datasources:
+  - name: prometheus
+    type: prometheus
+    access: proxy
+    url: "http://localhost:9090"
+    basicAuth: false
+grafana_use_provisioning: true
+grafana_provisioning_synced: true
+grafana_dashboards_dir: "/vagrant/ansible/files/dashboards/"

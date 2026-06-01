@@ -1,0 +1,45 @@
+# inventory.yml
+---
+servers: # groepsnaam VMs
+  vars:
+    ansible_user: vagrant
+    ansible_become: true
+  hosts:
+    srv100:
+      ansible_host: 172.16.128.100
+      # ansible_ssh_private_key_file: ../.vagrant/machines/srv100/virtualbox/private_key
+      ansible_ssh_private_key_file: ~/.ssh/keys/srv100_key
+      host_aliases:
+        - www
+    srv001:
+      ansible_host: 172.16.128.1
+      ansible_ssh_private_key_file: ~/.ssh/keys/srv001_key
+      host_aliases:
+        - ns
+        - ns1
+    srv002:
+      ansible_host: 172.16.128.2
+      ansible_ssh_private_key_file: ~/.ssh/keys/srv002_key
+      host_aliases:
+        - ns2
+    srv003:
+      ansible_host: 172.16.128.3
+      ansible_ssh_private_key_file: ~/.ssh/keys/srv003_key
+      host_aliases:
+        - dhcp
+    srv004:
+      ansible_host: 172.16.128.4
+      ansible_ssh_private_key_file: ~/.ssh/keys/srv004_key
+
+routers:
+  hosts:
+    r001:
+      ansible_host: 172.16.255.254
+      host_aliases:
+        - gw
+      ansible_ssh_private_key_file: ~/.ssh/keys/r001_key
+      ansible_user: vyos
+      ansible_ssh_pass: vyos
+      ansible_network_os: vyos
+      ansible_connection: network_cli
+      ansible_ssh_extra_args: "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null"

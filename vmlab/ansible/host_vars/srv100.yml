@@ -1,0 +1,34 @@
+# /host_vars/srv100.yml
+---
+rhbase_install_packages:
+  - bind-utils
+  - tree
+  - bash-completion
+  - vim-enhanced
+  - git
+  - nano
+  - setroubleshoot-server
+  - wget
+  - mariadb-server
+  - httpd
+  - php
+  - php-mysqlnd
+  - mod_ssl
+  - openssl
+  - python3-PyMySQL
+rhbase_start_services:
+  - httpd
+  - mariadb
+rhbase_firewall_allow_services:
+  - http
+  - https
+rhbase_selinux_booleans:
+  - httpd_can_network_connect
+
+db_name: appdb
+db_user: appuser
+db_password: "let me in"
+
+httpd_ssl:
+  - certificate_file: files/ssl/mysite.crt
+    certificate_key_file: files/ssl/mysite.key
